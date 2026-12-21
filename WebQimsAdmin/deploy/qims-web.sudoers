@@ -1,0 +1,24 @@
+# /etc/sudoers.d/qims-web
+#
+# Aturan NOPASSWD untuk WebQimsAdmin. Pasang sebagai:
+#   install -m 0440 deploy/qims-web.sudoers /etc/sudoers.d/qims-web
+#   visudo -cf /etc/sudoers.d/qims-web
+# Ganti www-data bila user web berbeda (cek `ps -o user= -C apache2,php-fpm7.3`).
+#
+# Hanya perintah yang dipakai kode:
+#   home.php / save_data.php   : date -s, hwclock -w, reboot, systemctl restart pssclient
+#   reboot_schedule_helper.php : install file root
+# File root selalu ditulis sebagai /home/user/Apps/staging/<basename> lalu
+# dipasang dengan install ke lima target di bawah (path persis, tanpa wildcard).
+
+www-data ALL=(root) NOPASSWD: /bin/date -s *, \
+                             /sbin/hwclock -w, \
+                             /sbin/hwclock -w -f /dev/rtc0, \
+                             /sbin/hwclock -w -f /dev/rtc1, \
+                             /sbin/reboot, \
+                             /bin/systemctl restart pssclient, \
+                             /usr/bin/install -m 0644 /home/user/Apps/staging/hosts /etc/hosts, \
+                             /usr/bin/install -m 0644 /home/user/Apps/staging/eth0.network /etc/systemd/network/eth0.network, \
+                             /usr/bin/install -m 0644 /home/user/Apps/staging/interfaces /etc/network/interfaces, \
+                             /usr/bin/install -m 0644 /home/user/Apps/staging/qims-scheduled-reboot /etc/cron.d/qims-scheduled-reboot, \
+                             /usr/bin/install -m 0644 /home/user/Apps/staging/rsyslog /etc/logrotate.d/rsyslog

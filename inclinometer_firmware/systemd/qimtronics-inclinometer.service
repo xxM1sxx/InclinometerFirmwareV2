@@ -1,0 +1,22 @@
+# JANGAN dipasang bersama inclinoFirm.service: dua proses akan menulis DB/GPIO yang sama.
+# Pakai hanya di device yang belum punya inclinoFirm.service (lihat docs/DEPLOY.md).
+[Unit]
+Description=Qimtronics Inclinometer Firmware
+After=network-online.target time-sync.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/inclinometer_fw --sensor-a /dev/ttyUSB0 --sensor-b /dev/ttyUSB1
+# Paksa semua output GPIO OFF: strobo 77 & buzzer 76 active-low (1=off), lampu 67/68/69 active-high (0=off).
+ExecStopPost=/bin/sh -c 'exec 2>/dev/null; echo 1 > /sys/class/gpio/gpio77/value || true; echo 1 > /sys/class/gpio/gpio76/value || true; echo 0 > /sys/class/gpio/gpio67/value || true; echo 0 > /sys/class/gpio/gpio68/value || true; echo 0 > /sys/class/gpio/gpio69/value || true'
+Restart=always
+RestartSec=10
+TimeoutStopSec=30
+User=root
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,18 @@
+[Unit]
+Description=QIMS Inclinometer WebSocket server
+After=network.target
+
+[Service]
+# Sesuaikan user/group bila /var/www/html dan /home/user/Apps dimiliki user lain
+# (mis. User=user Group=user).
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/html
+ExecStart=/usr/bin/php /var/www/html/ws_server.php
+Restart=always
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

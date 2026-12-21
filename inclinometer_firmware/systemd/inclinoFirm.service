@@ -1,0 +1,26 @@
+# Salinan referensi unit yang berjalan di device (/etc/systemd/system/inclinoFirm.service).
+# Jangan dipasang bersama qimtronics-inclinometer.service (dua penulis DB/GPIO).
+[Unit]
+Description=Inclinometer Firmware
+After=network-online.target time-sync.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/home/user/projects/release/inclino_firm
+ExecStart=/home/user/projects/release/inclino_firm/inclinometer_fw
+# Paksa semua output GPIO OFF: strobo 77 & buzzer 76 active-low (1=off), lampu 67/68/69 active-high (0=off).
+ExecStopPost=/bin/sh -c 'exec 2>/dev/null; echo 1 > /sys/class/gpio/gpio77/value || true; echo 1 > /sys/class/gpio/gpio76/value || true; echo 0 > /sys/class/gpio/gpio67/value || true; echo 0 > /sys/class/gpio/gpio68/value || true; echo 0 > /sys/class/gpio/gpio69/value || true'
+Restart=always
+RestartSec=10
+TimeoutStopSec=30
+StandardOutput=journal
+StandardError=journal
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/home/user/Apps /home/user/projects /tmp /run /sys/class/gpio
+
+[Install]
+WantedBy=multi-user.target
