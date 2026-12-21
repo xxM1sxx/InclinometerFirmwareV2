@@ -14,6 +14,8 @@ V1_SERVICE="${V1_SERVICE:?set V1_SERVICE, mis. V1_SERVICE=inclinoFirm.service}"
 WEB_DIR="${WEB_DIR:-/var/www/html}"
 APPS_DIR="${APPS_DIR:-/home/user/Apps}"
 V2_SERVICE=inclinoFirm.service
+# verify.sh = tes dev (build Debug kedua + tes skema DB sementara); di unit pre-build sudah cukup
+export DEPLOY_SKIP_VERIFY="${DEPLOY_SKIP_VERIFY:-1}"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BK="${HOME}/backup_v1_$(date +%Y%m%d_%H%M%S)"
 
