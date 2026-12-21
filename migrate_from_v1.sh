@@ -6,8 +6,8 @@
 #
 # 1. backup (unit v1, folder binary v1, *.db, /var/www/html) ke ~/backup_v1_<stamp>
 # 2. stop + disable + hapus unit v1
-# 3. pasang unit V2 (inclinoFirm.service) lalu build+deploy firmware
-# 4. timpa file web di /var/www/html
+# 3. timpa file web di /var/www/html + migrasi skema DB (web bootstrap)
+# 4. pasang unit V2 (inclinoFirm.service) lalu build+deploy firmware
 set -euo pipefail
 
 V1_SERVICE="${V1_SERVICE:?set V1_SERVICE, mis. V1_SERVICE=inclinoFirm.service}"
@@ -43,13 +43,7 @@ sudo rm -f "$UNIT_FILE"
 sudo systemctl daemon-reload
 sudo systemctl reset-failed || true
 
-echo "=== 3. Pasang service V2"
-sudo cp "$REPO/inclinometer_firmware/systemd/$V2_SERVICE" "/etc/systemd/system/$V2_SERVICE"
-sudo systemctl daemon-reload
-sudo systemctl enable "$V2_SERVICE"
-bash "$REPO/inclinometer_firmware/scripts/deploy_service.sh"
-
-echo "=== 4. Web: timpa $WEB_DIR"
+echo "=== 3. Web: timpa $WEB_DIR + migrasi skema DB (sebelum firmware V2 start)"
 OWNER="$(stat -c %U:%G "$WEB_DIR")"
 sudo cp -rf "$REPO"/WebQimsAdmin/. "$WEB_DIR"/
 sudo rm -rf "$WEB_DIR/.git"
@@ -57,6 +51,10 @@ sudo chown -R "$OWNER" "$WEB_DIR"
 sudo install -m 0440 "$REPO/WebQimsAdmin/deploy/qims-web.sudoers" /etc/sudoers.d/qims-web
 sudo visudo -cf /etc/sudoers.d/qims-web
 sudo bash "$REPO/WebQimsAdmin/deploy/create_token.sh"
+# Firmware V2 butuh kolom baru (event_count dst); web bootstrap yang menambahkannya
+sudo -u www-data php -r 'require "'"$WEB_DIR"'/conn.php";'
+sqlite3 "$APPS_DIR/qims_logger.db" "SELECT event_count, tilt_event_count FROM TBL_INCLINO_REALTIME WHERE id=1" >/dev/null ||
+    { echo "Migrasi skema gagal; V1 sudah dihapus, restore dari $BK" >&2; exit 1; }
 sudo systemctl restart apache2
 if systemctl list-unit-files | grep -q '^ws_server.service'; then
     sudo systemctl restart ws_server
@@ -65,6 +63,12 @@ else
     sudo systemctl daemon-reload
     sudo systemctl enable --now qims-ws.service
 fi
+
+echo "=== 4. Pasang service V2"
+sudo cp "$REPO/inclinometer_firmware/systemd/$V2_SERVICE" "/etc/systemd/system/$V2_SERVICE"
+sudo systemctl daemon-reload
+sudo systemctl enable "$V2_SERVICE"
+bash "$REPO/inclinometer_firmware/scripts/deploy_service.sh"
 
 echo "Selesai. Backup: $BK"
 echo "Rollback: restore dari $BK (unit, v1_dir.tgz, web.tgz)."
