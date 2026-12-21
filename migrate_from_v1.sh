@@ -22,7 +22,7 @@ sed -i 's/\r$//' "$REPO"/inclinometer_firmware/scripts/*.sh "$REPO"/WebQimsAdmin
 echo "=== 0. Pre-build (V1 belum disentuh; gagal di sini = aman)"
 FW="$REPO/inclinometer_firmware"
 cmake -S "$FW" -B "$FW/build" -DCMAKE_BUILD_TYPE=Release
-cmake --build "$FW/build" -j"$(nproc)"
+CMAKE_BUILD_PARALLEL_LEVEL="$(nproc)" cmake --build "$FW/build"  # cmake 3.13 tidak kenal -jN
 [ -x "$FW/build/inclinometer_fw" ] || { echo "Build gagal" >&2; exit 1; }
 
 echo "=== 1. Backup -> $BK"
