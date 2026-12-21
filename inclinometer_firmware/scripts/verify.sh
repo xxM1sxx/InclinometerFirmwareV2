@@ -88,11 +88,12 @@ if [ -n "$PHP" ] && [ -d "$WEB_DIR" ]; then
 require_once getenv('WEB') . '/db_bootstrap.php';
 $p = getenv('TMP_DB');
 @unlink($p);
+(new SQLite3($p))->close(); // web tidak membuat DB sendiri (db_missing): siapkan file kosong dulu
 
 $errors = 0;
 function chk($cond, $msg) { global $errors; if (!$cond) { echo "    ! $msg\n"; $errors++; } }
 
-// DB baru dari nol
+// DB kosong (file ada, tanpa tabel)
 chk(ensure_database_schema($p) === true, 'bootstrap DB baru gagal');
 
 $d = new SQLite3($p);
