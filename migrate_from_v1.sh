@@ -79,5 +79,6 @@ sudo systemctl daemon-reload
 sudo systemctl enable "$V2_SERVICE"
 bash "$REPO/inclinometer_firmware/scripts/deploy_service.sh"
 
+git -C "$REPO" rev-parse HEAD > "${HOME}/.inclino_deployed"   # penanda untuk deploy.sh / update_unit.sh
 echo "Selesai. Backup: $BK"
 echo "Rollback: restore dari $BK (unit, v1_dir.tgz, web.tgz)."
