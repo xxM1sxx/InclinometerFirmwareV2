@@ -5,8 +5,8 @@
 # Cek nama service v1:  systemctl list-units --type=service | grep -i incl
 #
 # 1. backup (unit v1, folder binary v1, *.db, /var/www/html) ke ~/backup_v1_<stamp>
-# 2. stop + disable + hapus unit v1
-# 3. timpa file web di /var/www/html + migrasi skema DB (web bootstrap)
+# 2. stop + disable + hapus unit v1, hapus antrean mqtt_pending + log daemon lama
+# 3. timpa file web di /var/www/html + migrasi skema DB + logrotate daemon.log 15M
 # 4. pasang unit V2 (inclinoFirm.service) lalu build+deploy firmware
 set -euo pipefail
 
@@ -44,6 +44,10 @@ sudo systemctl disable "$V1_SERVICE" || true
 sudo rm -f "$UNIT_FILE"
 sudo systemctl daemon-reload
 sudo systemctl reset-failed || true
+# Antrean MQTT V1 (pending_*.json) memblokir start firmware V2 bila banyak; V2 pakai mqtt_outbox.db
+sudo find "$APPS_DIR/mqtt_pending" -maxdepth 1 -name 'pending_*' -delete 2>/dev/null || true
+sudo truncate -s 0 /var/log/daemon.log
+sudo find /var/log -maxdepth 1 -type f -name 'daemon.log.*' -delete
 
 echo "=== 3. Web: timpa $WEB_DIR + migrasi skema DB (sebelum firmware V2 start)"
 OWNER="$(stat -c %U:%G "$WEB_DIR")"
@@ -55,6 +59,9 @@ sudo visudo -cf /etc/sudoers.d/qims-web
 sudo bash "$REPO/WebQimsAdmin/deploy/create_token.sh"
 # Firmware V2 butuh kolom baru (event_count dst); web bootstrap yang menambahkannya
 sudo -u www-data php -r 'require "'"$WEB_DIR"'/conn.php";'
+# tulis /etc/logrotate.d/rsyslog dari DB (termasuk daemon.log maxsize 15M)
+sudo -u www-data php -r 'require "'"$WEB_DIR"'/conn.php"; require "'"$WEB_DIR"'/syslog_logrotate_helper.php"; sync_rsyslog_logrotate_from_db($conn);'
+grep -q 'maxsize 15M' /etc/logrotate.d/rsyslog || echo "PERINGATAN: aturan daemon.log 15M belum terpasang (cek log apache2 | grep qims)"
 sqlite3 "$APPS_DIR/qims_logger.db" "SELECT event_count, tilt_event_count FROM TBL_INCLINO_REALTIME WHERE id=1" >/dev/null ||
     { echo "Migrasi skema gagal; V1 sudah dihapus, restore dari $BK" >&2; exit 1; }
 sudo systemctl restart apache2
