@@ -12,6 +12,9 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WEB_DIR="${WEB_DIR:-/var/www/html}"
 APPS_DIR="${APPS_DIR:-/home/user/Apps}"
 SERVICE=inclinoFirm.service
+# unit websocket: ws_server.service (unit lama) atau qims-ws.service (dipasang migrate_from_v1.sh)
+WS="$(systemctl list-unit-files | awk '/^(ws_server|qims-ws)\.service/{print $1; exit}')"
+[ -n "$WS" ] || { echo "Unit websocket tidak ditemukan (ws_server/qims-ws)" >&2; exit 1; }
 BK="${HOME}/backup_update_$(date +%Y%m%d_%H%M%S)"
 export DEPLOY_SKIP_VERIFY="${DEPLOY_SKIP_VERIFY:-1}"
 
@@ -40,7 +43,7 @@ sudo install -m 0440 "$REPO/WebQimsAdmin/deploy/qims-web.sudoers" /etc/sudoers.d
 sudo visudo -cf /etc/sudoers.d/qims-web
 # conn.php menjalankan migrasi skema; lalu tulis /etc/logrotate.d/rsyslog dari DB (termasuk daemon.log 15M)
 sudo -u www-data php -r 'require "'"$WEB_DIR"'/conn.php"; require "'"$WEB_DIR"'/syslog_logrotate_helper.php"; sync_rsyslog_logrotate_from_db($conn);'
-sudo systemctl restart apache2 ws_server
+sudo systemctl restart apache2 "$WS"
 
 echo "=== 3. Bersihkan antrean MQTT lama + log daemon"
 sudo systemctl stop "$SERVICE"
@@ -55,7 +58,8 @@ echo "=== 4. Firmware"
 bash "$REPO/inclinometer_firmware/scripts/deploy_service.sh"
 
 echo "=== 5. Ringkasan"
-systemctl is-active "$SERVICE" ws_server.service apache2
+grep -q 'maxsize 15M' /etc/logrotate.d/rsyslog || echo "PERINGATAN: /etc/logrotate.d/rsyslog belum berisi aturan daemon.log 15M (cek: sudo tail /var/log/apache2/error.log | grep qims)"
+systemctl is-active "$SERVICE" "$WS" apache2
 ls -lh /var/log/daemon.log*
 df -h / | tail -1
 echo "Selesai. Backup DB: $BK"
